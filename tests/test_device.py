@@ -29,8 +29,14 @@ def test_get_devices(client):
     response = client.get("/devices/")
 
     assert response.status_code == 200
-    assert len(response.json()) == 1
-    assert response.json()[0]["device_code"] == "UAV-TEST-002"
+
+    data = response.json()
+
+    assert data["total"] == 1
+    assert data["page"] == 1
+    assert data["page_size"] == 10
+    assert len(data["items"]) == 1
+    assert data["items"][0]["device_code"] == "UAV-TEST-002"
 
 
 # 测试根据 ID 查询设备
@@ -183,4 +189,62 @@ def test_create_device_invalid_data(client):
         },
     )
 
+    assert response.status_code == 422
+
+
+def test_get_devices_pagination(client):
+    # 创建 15 台测试设备
+    for i in range(15):
+        response = client.post(
+            "/devices/",
+            json={
+                "device_code": f"PAGE-{i:03d}",
+                "device_name": f"分页测试设备{i}"
+            }
+        )
+        assert response.status_code == 201
+
+    # 查询第一页
+    response = client.get("/devices/?page=1&page_size=10")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 15
+    assert data["page"] == 1
+    assert data["page_size"] == 10
+    assert len(data["items"]) == 10
+
+    # 查询第二页
+    response = client.get("/devices/?page=2&page_size=10")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 15
+    assert data["page"] == 2
+    assert len(data["items"]) == 5
+
+
+def test_get_devices_pagination_default(client):
+    response = client.get("/devices/")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["page"] == 1
+    assert data["page_size"] == 10
+    assert isinstance(data["items"], list)
+
+
+def test_get_devices_pagination_invalid(client):
+    # 页码不能小于 1
+    response = client.get("/devices/?page=0")
+    assert response.status_code == 422
+
+    # 每页数量不能大于 100
+    response = client.get("/devices/?page_size=101")
     assert response.status_code == 422

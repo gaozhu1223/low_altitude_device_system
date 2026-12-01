@@ -28,3 +28,9 @@ class DeviceResponse(BaseModel):
     model_config = ConfigDict(
         from_attributes=True
     )
+
+class DeviceListResponse(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    items: list[DeviceResponse]
